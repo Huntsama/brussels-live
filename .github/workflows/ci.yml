@@ -1,0 +1,19 @@
+name: ci
+# Tests on every push and pull request, plus a replay of the committed recording as a regression check:
+# the estimator must keep its median position error at or below 40 m (31 m on 1 Nov 2026).
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pip install -q pytest && pytest -q
+      - run: node --test tools/estimator.test.js
+      # frozen network next to the recording, so the score depends only on the estimator, not on this week's STIB data
+      - run: MAX_P50=40 node tools/replay.js recordings/2026-11-01-sunday.jsonl recordings/network-2026-10-11.json.gz

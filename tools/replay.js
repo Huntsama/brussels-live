@@ -1,12 +1,14 @@
 // Score the estimator offline: replay a recording (tools/record.js) and, at every new STIB reading,
 // compare where the dot was with where the vehicle really was.
 // node tools/replay.js recording.jsonl [site/network.json] [site/estimator.js]   (PARAMS='{"AHEAD":1}' to override constants)
+// The network file may be gzipped (.gz). MAX_P50=40 exits 1 when the median error is above 40 m (regression check in CI).
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
 
 const [rec, netFile = 'site/network.json', estFile = 'site/estimator.js'] = process.argv.slice(2);
 const Estimator = require(path.resolve(estFile));
-const net = JSON.parse(fs.readFileSync(netFile));
+const net = JSON.parse(netFile.endsWith('.gz') ? zlib.gunzipSync(fs.readFileSync(netFile)) : fs.readFileSync(netFile));
 const frames = fs.readFileSync(rec, 'utf8').trim().split('\n').map(JSON.parse);
 const est = Estimator.create(net, JSON.parse(process.env.PARAMS || '{}'));
 const STEP = 0.25;  // seconds per animation step
@@ -33,6 +35,11 @@ const stats = rows => {
   return { n: e.length, 'median abs (m)': q(e.map(Math.abs), .5), 'p90 abs (m)': q(e.map(Math.abs), .9),
            'bias (m)': Math.round(e.reduce((a, b) => a + b, 0) / e.length), 'behind %': Math.round(100 * e.filter(x => x < -50).length / e.length) };
 };
+if (process.env.MAX_P50) {
+  const p50 = errs.length ? q(errs.map(r => Math.abs(r.err)), .5) : Infinity;
+  console.log(`${errs.length} real readings, median error ${p50} m (limit ${process.env.MAX_P50} m)`);
+  if (!(p50 <= +process.env.MAX_P50)) { console.error('estimator regression: median error above the limit'); process.exit(1); }
+}
 if (process.env.JSON) { const a = stats(errs); console.log(JSON.stringify({ p50: a['median abs (m)'], p90: a['p90 abs (m)'], bias: a['bias (m)'], behind: a['behind %'] })); process.exit(); }
 console.log(`${frames.length} feeds over ${Math.round((frames.at(-1).t - frames[0].t) / 1000)} s, ${errs.length} real readings`);
 console.table({ all: stats(errs), 'vehicle moved': stats(errs.filter(r => !r.still)), 'vehicle still': stats(errs.filter(r => r.still)), departing: stats(errs.filter(r => r.departing)),
