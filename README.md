@@ -1,5 +1,7 @@
 # Brussels Live
 
+[![ci](https://github.com/Huntsama/brussels-live/actions/workflows/ci.yml/badge.svg)](https://github.com/Huntsama/brussels-live/actions/workflows/ci.yml)
+
 Every STIB metro, tram and bus in Brussels on one map, moving in real time, in STIB's own line colours. Plus what's arriving at the stops near you.
 
 **Try it:** https://live.jwds.me (works on a phone; "Near me" needs location permission). Also at https://huntsama.github.io/brussels-live/.
@@ -107,8 +109,10 @@ Re-measured on 1 Nov 2026 with the current code, on a new 6-minute recording tha
 Reproduce it:
 
 ```bash
-node tools/replay.js recordings/2026-11-01-sunday.jsonl
+node tools/replay.js recordings/2026-11-01-sunday.jsonl recordings/network-2026-10-11.json.gz
 ```
+
+CI (`.github/workflows/ci.yml`) runs pytest, the `node --test` unit tests and this replay on every push and pull request. The replay uses the network snapshot committed next to the recording, so only a change to the estimator can move the score, and the build fails if the median error rises above 40 m.
 
 The remaining error is mostly what can't be known from this feed: a vehicle's reading is up to 30 s old, and nothing says how long it will wait at a stop or a light. The next signal to add is STIB's own arrival predictions (`WaitingTimes`), which say when a vehicle will reach its next stop.
 
