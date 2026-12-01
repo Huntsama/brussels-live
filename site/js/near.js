@@ -98,7 +98,7 @@ async function arrivals() {
     }).join('');
   } catch (e) { console.error(e); }
 }
-setInterval(arrivals, POLL);
+setInterval(() => { if (!document.hidden) arrivals(); }, POLL);  // like the map feed: no requests from a background tab
 function exitNear() {
   near = nearPats = null; onward = [];
   document.getElementById('near').classList.add('hidden');
