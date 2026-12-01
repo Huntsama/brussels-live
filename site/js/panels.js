@@ -10,10 +10,13 @@ function badge(id) {
   return `<span class="inline-flex min-w-[2.25rem] justify-center rounded px-1.5 py-0.5 text-sm font-semibold" style="background:${l.color};color:${l.text}">${id}</span>`;
 }
 
+// the Lakehouse's hours are Brussels hours, whatever the viewer's time zone
+const brusselsHour = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Brussels', hour: 'numeric', hourCycle: 'h23' });
+
 function usually(id) {
   const l = lake[id];
   if (!l) return '';
-  const h = l.by_hour?.[new Date().getHours()] ?? l.excess;
+  const h = l.by_hour?.[+brusselsHour.format(new Date())] ?? l.excess;
   if (h == null) return '';
   const word = h < 0.5 ? 'usually on time' : `usually ${h.toFixed(1)} min late`;
   return `<p class="text-sm text-slate-600">At this hour line ${id} is ${word} <span class="text-slate-400">(Lakehouse)</span>.</p>`;
