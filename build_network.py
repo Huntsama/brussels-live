@@ -79,6 +79,17 @@ def fit(path, stops):
     return sum(min(metres(s, p) for p in path[::3]) for s in sample) / len(sample)
 
 
+def trim(path, first, last):
+    """The part of `path` from the first stop to the last, or None if the shape runs the other way."""
+    a, b = along(path, [first])[0], along(path, [last])[0]
+    if b - a < metres(first, last) / 2:
+        return None
+    cum = [0.0]
+    for p, q in zip(path, path[1:]):
+        cum.append(cum[-1] + metres(p, q))
+    return [p for p, c in zip(path, cum) if a - 1 <= c <= b + 1] or path
+
+
 def thin(path, step=12):
     out = [path[0]]
     for p in path[1:-1]:
@@ -136,15 +147,10 @@ def build():
             continue
         pts = [tuple(stops[i][:2]) for i in ids]
         # the line's shape that best follows these stops; straight lines between stops if none fits
+        # (a line's shapes include both directions, and the opposite one sits just as close to the stops)
         cands = sorted((fit(shapes[s], pts), s) for s in shapes_of[r["lineid"]] if s in shapes)
-        if cands and cands[0][0] < 60:
-            path = shapes[cands[0][1]]
-            a, b = along(path, [pts[0]])[0], along(path, [pts[-1]])[0]
-            cum = [0.0]
-            for p, q in zip(path, path[1:]):
-                cum.append(cum[-1] + metres(p, q))
-            path = [p for p, c in zip(path, cum) if a - 1 <= c <= b + 1] or path  # trim to first..last stop
-        else:
+        path = next((p for f, s in cands if f < 60 and (p := trim(shapes[s], pts[0], pts[-1]))), None)
+        if not path:
             path, rough = pts, rough + [(r["lineid"], round(cands[0][0]) if cands else None)]
         path = thin([pts[0], *path, pts[-1]])
         at = along(path, pts)
