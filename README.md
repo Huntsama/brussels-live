@@ -40,17 +40,17 @@ STIB's open data doesn't say where a vehicle *is*. Every ~20 seconds it says, pe
      - the road each line drives on (`shapes.txt` from the GTFS timetable).
    - For each line and direction, it picks the timetable shape that best follows the stops.
    - It then measures how far along that road each stop is.
-   - Output: `network.json` (about 250 KB gzipped). It covers 140 routes on 70 lines and 2,150 stops.
+   - A line's shapes cover both directions, so a shape only counts if it reaches the last stop after the first one.
+   - Output: `network.json` (about 270 KB gzipped). It covers 148 routes on 74 lines and 2,200 stops.
 2. **Position:** a vehicle sits at `distance of last stop + metres since`, capped at the next stop, then placed on the road at that distance.
-3. **Identity:** with no vehicle IDs, each new reading is matched to the previous reading just behind it on the same route.
+3. **Identity:** with no vehicle IDs, each new reading is matched to the previous reading just behind it on the same route, front vehicle first, so two bunched vehicles don't swap.
 4. **Movement:** STIB's feed changes about every 15–20 s. The page checks every 10 s, and only while it's on screen.
    - Each frame, a vehicle moves towards where it should be now: its last reading plus its own measured speed since (× 0.9, so it would rather lag than run ahead).
    - Gaps close over about 2 s, never faster than a real vehicle (metro 80, tram 55, bus 50 km/h).
-   - Only gaps over 600 m (back from another app, a new vehicle) jump instead.
-   - **Stop sync:** when STIB reports a vehicle at a new stop, the dot is placed at that reported position, so the map re-syncs at every station.
+   - **Re-sync:** every new reading puts the dot at the reported position (median error 15 m, against 37 m when the dot glided on from where it was).
    - **New vehicles** move at 1.2× the timetable's average speed for that segment until they have two readings of their own. One standing at a stop waits.
    - **Status:** the vehicle panel says what it's doing, in plain words: "Moving, about 24 km/h", "Stopped at Trône" or "Waiting between stops".
-   - It stops at the next stop until STIB confirms it has passed, and it never moves backwards.
+   - It stops at the next stop until STIB confirms it has passed, and between readings it never moves backwards.
 5. **Direction:** `directionId` is the terminus. A short-turning vehicle is matched to the route that contains both its stop and its terminus.
 
 The page reads STIB's feed straight from the browser (it allows cross-origin requests, no key), so there is no backend.
@@ -58,8 +58,8 @@ The page reads STIB's feed straight from the browser (it allows cross-origin req
 ## Near me
 
 - **Your location:** "Show what's near me" uses the browser's Geolocation API through MapLibre's locate control (blue dot, accuracy circle, follow mode). It **stays on the device**: no server, nothing stored.
-- **Nearby stops:** the 2 closest stops within 300 m (or the nearest one within 1 km), grouped by name, with walking time.
-- **"Leaving from near you":** one row per line and direction (`71 → Delta  6 min · 15`), from STIB's own `WaitingTimes` predictions, refreshed every 10 s.
+- **Nearby stops:** every stop within the radius you pick (300 m, 500 m or 1 km, remembered on the device), or the nearest one within 1 km if none is that close. Grouped by name, with walking time.
+- **"Leaving from near you":** one row per line and direction (`71 → Delta  6 min · 15`), from STIB's own `WaitingTimes` predictions, refreshed every 10 s while the page is on screen. A line diverted away from the stop says "diverted".
 - **A calm map:** the rest of the city is hidden. You see only:
   - the road each of those lines takes onward from your stop, labelled with where it ends;
   - the vehicles still coming towards you.
