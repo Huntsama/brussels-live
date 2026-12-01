@@ -82,13 +82,17 @@ async function arrivals() {
       const wanted = new Set(g.ids.map(id => net.stops[id][3]));
       const next = rows.filter(r => wanted.has(r.pointid)).flatMap(r => JSON.parse(r.passingtimes))
         .filter(t => t.expectedArrivalTime && t.destination?.fr && net.lines[t.lineId])  // STIB sometimes omits where it goes: skip those
-        .map(t => ({ line: t.lineId, to: t.destination.fr, min: Math.max(0, Math.round((Date.parse(t.expectedArrivalTime) - now) / 60000)) }))
+        // a diverted line doesn't serve this stop: STIB still lists it, timed at the moment of the request
+        .map(t => t.message?.en === 'Line diverted'
+          ? { line: t.lineId, to: t.destination.fr, min: Infinity }
+          : { line: t.lineId, to: t.destination.fr, min: Math.max(0, Math.round((Date.parse(t.expectedArrivalTime) - now) / 60000)) })
         .sort((a, b) => a.min - b.min);
       // one row per line and direction, with its next two arrivals
       const rowsHtml = Object.values(next.reduce((acc, t) => ((acc[t.line + t.to] ??= { ...t, mins: [] }).mins.push(t.min), acc), {}))
         .slice(0, 5).map(t => `<button class="w-full flex items-center gap-2 text-left text-sm py-1.5 border-t border-slate-100" data-line="${t.line}">${badge(t.line)}
             <span class="truncate">→ ${title(t.to)}</span>
-            <span class="ml-auto shrink-0 text-right tabular-nums"><b>${t.mins[0] === 0 ? 'now' : t.mins[0] + ' min'}</b>${t.mins[1] !== undefined ? `<span class="text-slate-400"> · ${t.mins[1]}</span>` : ''}</span></button>`).join('');
+            <span class="ml-auto shrink-0 text-right tabular-nums">${t.mins[0] === Infinity ? '<span class="text-amber-700">diverted</span>'
+              : `<b>${t.mins[0] === 0 ? 'now' : t.mins[0] + ' min'}</b>${t.mins[1] < Infinity ? `<span class="text-slate-400"> · ${t.mins[1]}</span>` : ''}`}</span></button>`).join('');
       return `<div><p class="text-sm mb-1"><b>${title(g.name)}</b> <span class="text-slate-500">· ${Math.round(g.d / 10) * 10} m, ${Math.max(1, Math.round(g.d / WALK))} min walk</span></p>
         ${rowsHtml || '<p class="text-sm text-slate-500">Nothing announced right now.</p>'}</div>`;
     }).join('');
