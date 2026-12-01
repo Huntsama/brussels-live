@@ -52,3 +52,15 @@ test('a dot moves forward at the vehicle speed, never past the next stop, and si
   est.update(feed(bus('10', 400), bus('20', 0)), 60000);  // line refreshed, STIB still says 400 m: back there, even if the dot had run on
   assert.equal(est.vehicles[0].shown, 400);
 });
+
+test('two bunched vehicles keep their own ids whatever order STIB lists them in', () => {
+  for (const order of [[0, 1], [1, 0]]) {
+    const est = net();
+    const [a, b] = est.update(feed(bus('10', 100), bus('10', 300)), 0);
+    // the one behind moved 210 m and now sits just past where the front one was; the front one moved 200 m
+    const now = [bus('10', 310), bus('20', 0)];
+    const moved = est.update(feed(...order.map(k => now[k])), 30000);
+    const at = id => moved.find(v => v.id === id).d;
+    assert.deepEqual([at(a.id), at(b.id)], [310, 500], `listed in order ${order}`);
+  }
+});
