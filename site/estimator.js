@@ -68,10 +68,11 @@ const Estimator = (() => {
     // the timetable's average speed on the segment the vehicle is on (includes the stop's dwell)
     const sched = v => ((v.p.at[v.i + 1] ?? v.p.at[v.i]) - v.p.at[v.i]) / (v.p.secs[v.i] ?? 60);
 
-    // STIB gives no vehicle ids: match each new reading to the old one just behind it on the same pattern
+    // STIB gives no vehicle ids: match each new reading to the old one just behind it on the same pattern.
+    // Front vehicles first: taken in STIB's order, a vehicle that caught up with the one ahead could take its id.
     function match(old, fresh, now) {
       const pool = old.slice();
-      for (const v of fresh) {
+      for (const v of fresh.slice().sort((a, b) => b.d - a.d)) {
         let best = -1, gap = Infinity;
         pool.forEach((o, k) => {
           if (o.p !== v.p) return;
